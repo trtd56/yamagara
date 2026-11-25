@@ -1,4 +1,4 @@
-// LLM の呼び先の設定（#159）。既定は手元（Ollama など .env の LLM_* / RECAP_*）のまま。
+// LLM の呼び先の設定（#159）。既定は手元（llama.cpp の llama-server）。
 // 設定画面で、会議中（live: 今の話題・見出し・雑談判定など）と会議の後（after: Next Action・要約・決定事項など）ごとに
 // プロバイダ・モデルを選べる。API キーは DB ではなく macOS のキーチェーンに置く
 import { execFile, execFileSync } from "node:child_process";
@@ -7,13 +7,11 @@ import { db } from "./db.js";
 import { env } from "./env.js";
 
 export type LlmRole = "live" | "after";
-export type Provider = "local" | "ollama" | "openai" | "anthropic" | "compatible";
+export type Provider = "local" | "openai" | "anthropic" | "compatible";
 export type RoleConfig = { provider: Provider; model: string; baseURL: string };
 
 export const PROVIDERS: Record<Provider, { label: string; baseURL: string | null; needsKey: boolean }> = {
-  local: { label: env.llama.bin ? "手元（同梱の llama.cpp。外部に送らない）" : "手元（Ollama など。外部に送らない）", baseURL: null, needsKey: false },
-  // 配布アプリでも、すでに入れている Ollama を使えるようにする（キー不要）
-  ollama: { label: "Ollama（手元。外部に送らない）", baseURL: "http://localhost:11434/v1", needsKey: false },
+  local: { label: "手元（llama.cpp。外部に送らない）", baseURL: null, needsKey: false },
   openai: { label: "OpenAI", baseURL: "https://api.openai.com/v1", needsKey: true },
   // Anthropic の OpenAI SDK 互換の口
   anthropic: { label: "Anthropic", baseURL: "https://api.anthropic.com/v1/", needsKey: true },
@@ -24,11 +22,9 @@ const settingKey = (role: LlmRole) => `llm_${role}`;
 
 db.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
 
-/** .env のまま（手元）の設定 */
-function localDefault(role: LlmRole): RoleConfig {
-  return role === "live"
-    ? { provider: "local", model: env.recap.model, baseURL: env.recap.baseURL }
-    : { provider: "local", model: env.llm.model, baseURL: env.llm.baseURL };
+/** 手元（llama.cpp）の設定。会議中も会議の後も同じモデル */
+function localDefault(_role: LlmRole): RoleConfig {
+  return { provider: "local", model: env.llm.model, baseURL: env.llm.baseURL };
 }
 
 export function roleConfig(role: LlmRole): RoleConfig {
@@ -119,17 +115,17 @@ export async function setRoleConfig(role: LlmRole, input: { provider: Provider; 
 // --- 呼び出し先
 const clients = new Map<string, OpenAI>();
 
-/** engine: 手元の LLM の種類。思考の切り方と先読みが違う */
-export type Target = { client: OpenAI; model: string; local: boolean; provider: Provider; engine: "ollama" | "llamacpp" | "remote"; baseURL: string };
+/** engine: 手元（llama.cpp）か外部の API か。思考の切り方と先読みが違う */
+export type Target = { client: OpenAI; model: string; local: boolean; provider: Provider; engine: "llamacpp" | "remote"; baseURL: string };
 
 export function resolveTarget(role: LlmRole): Target {
   const c = roleConfig(role);
-  const apiKey = c.provider === "local" ? (role === "live" ? env.recap.apiKey : env.llm.apiKey) : c.provider === "ollama" ? "ollama" : readKey(c.provider) ?? "no-key";
+  const apiKey = c.provider === "local" ? env.llm.apiKey : readKey(c.provider) ?? "no-key";
   // 会議中の処理は速さ優先で早めに切る。会議の後の処理は長い書き起こしを読むので長めに待つ
   const timeout = role === "live" ? 60 * 1000 : 20 * 60 * 1000;
   const id = `${c.baseURL}|${apiKey}|${timeout}`;
   if (!clients.has(id)) clients.set(id, new OpenAI({ baseURL: c.baseURL, apiKey, timeout }));
-  const local = c.provider === "local" || c.provider === "ollama";
-  const engine = !local ? "remote" : c.provider === "local" && env.llama.bin && c.baseURL.includes(`:${env.llama.port}/`) ? "llamacpp" : "ollama";
+  const local = c.provider === "local";
+  const engine = local ? "llamacpp" : "remote";
   return { client: clients.get(id)!, model: c.model, local, provider: c.provider, engine, baseURL: c.baseURL };
 }

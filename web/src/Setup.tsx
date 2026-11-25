@@ -1,4 +1,4 @@
-// 初回セットアップ（配布アプリ）。足りないもの（Ollama・LLM・埋め込みモデル）を順に揃える。揃えば何も出さない
+// 初回セットアップ。足りないもの（llama-server・LLM・埋め込みモデル）を順に揃える。揃えば何も出さない
 import { useEffect, useState } from "react";
 import { api, type SetupStatus, type SetupStep } from "./api";
 
@@ -25,39 +25,33 @@ export function SetupPanel() {
     };
   }, []);
   if (!s || s.ready) return null;
-  const ollamaOk = s.ollama === "running" || s.ollama === "unused";
   const { model, embed } = s.steps;
+  const llama = s.llama;
   return (
     <div className="banner setup">
       <strong>はじめに必要なものを揃えます</strong>
       <ol>
-        {(s.ollama !== "unused" || !s.llama) && <li>
-          Ollama（手元で LLM を動かすアプリ）：
-          {s.ollama === "unused" && " 外部の LLM を使う設定なので不要です"}
-          {s.ollama === "running" && " ✓ 起動しています"}
-          {s.ollama === "stopped" && " 入っていますが起動していません。Ollama を開いてください"}
-          {s.ollama === "missing" && (
-            <>
-              {" "}見つかりません。<a href="https://ollama.com/download" target="_blank" rel="noreferrer">ollama.com/download</a> から入れて、起動してください
-            </>
-          )}
-        </li>}
-        {(s.ollama !== "unused" || s.llama) && (
+        {llama && !llama.installed && (
           <li>
-            LLM（{s.models.join(", ")}、約3GB）：
-            {s.missingModels.length === 0 ? (
+            llama.cpp（手元で LLM を動かす llama-server）：見つかりません。ソースから動かしているときは、リポジトリで <code>pnpm llama</code> を実行してから起動し直してください
+          </li>
+        )}
+        {llama && (
+          <li>
+            LLM（{llama.file}、約3GB）：
+            {llama.ready ? (
               " ✓ 取得済み"
             ) : (
               <>
                 {" "}
-                <button disabled={!ollamaOk || model.state === "running"} onClick={() => api.setupModel()}>
+                <button disabled={model.state === "running"} onClick={() => api.setupModel()}>
                   {model.state === "error" ? "やり直す" : "ダウンロード"}
                 </button>
                 <Bar step={model} />
                 {model.state === "error" && <div className="error">{model.error}</div>}
               </>
             )}
-            {s.llama?.error && <div className="error">{s.llama.error}</div>}
+            {llama.error && <div className="error">{llama.error}</div>}
           </li>
         )}
         <li>

@@ -19,8 +19,9 @@
 - Node.js と pnpm
 - Xcode Command Line Tools（Swift 製の録音・話者分離・書き起こしヘルパーのビルドに使用）
 - Rust（Tauri でデスクトップアプリとして動かす場合）
-- [Ollama](https://ollama.com/) と既定モデル: `ollama pull gemma4:e2b`
-  - 要約・見出し付け・Next Action 抽出をこの 1 モデルで動かします。OpenAI 互換 API なら差し替え可能です（外部プロバイダを設定画面から選ぶこともできます）。
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) の `llama-server` と LLM [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it)（Q4_K_M の GGUF、約 3GB）
+  - `llama-server` は `pnpm llama` で公式のビルド済み（版を固定）を `native/llama/` に取得します。モデルは初回起動時に画面の「ダウンロード」から Hugging Face で取得します。
+  - 要約・見出し付け・Next Action 抽出をこの 1 モデルで動かします。外部の API（OpenAI / Anthropic / OpenAI 互換）を設定画面から用途ごとに選ぶこともできます（その用途では書き起こしが外部に送られます）。
 - 話題の区切り・関連会議グラフに使う埋め込みモデル [ruri-v3-310m](https://huggingface.co/cl-nagoya/ruri-v3-310m)（初回起動・初回利用時に Hugging Face から約 1.2GB を自動で取得）
 
 ## セットアップと起動
@@ -31,6 +32,7 @@ cd yamagara
 cp .env.example .env   # 必要に応じて編集
 pnpm install
 pnpm native            # 録音・話者分離・書き起こしヘルパー(Swift)をビルド → native/bin/
+pnpm llama             # llama.cpp の llama-server を取得 → native/llama/
 ```
 
 起動方法は 2 通りです。
@@ -41,13 +43,17 @@ pnpm app:dev           # Tauri のデスクトップアプリとして起動（�
 pnpm app:build         # .app をビルド → src-tauri/target/release/bundle/macos/
 ```
 
-初回の録音時に「マイク」と「画面収録とシステムオーディオ録音」の許可を求められます（システム設定 › プライバシーとセキュリティ）。
+初回起動時に、画面の案内から LLM（Gemma 4 E2B）と埋め込みモデル（ruri-v3）をダウンロードしてください。初回の録音時に「マイク」と「画面収録とシステムオーディオ録音」の許可を求められます（システム設定 › プライバシーとセキュリティ）。
+
+> **録音の前に**：会議を録音・書き起こしするときは、参加者に伝えて同意を得てください。録音や個人情報の扱いは、所属組織の規程や地域の法令に従ってください。
 
 ### 主な設定（`.env`）
 
 | 変数 | 既定値 | 説明 |
 |---|---|---|
-| `LLM_BASE_URL` / `LLM_MODEL` | `http://localhost:11434/v1` / `gemma4:e2b` | 使う LLM（OpenAI 互換） |
+| `LLAMA_SERVER_BIN` / `LLAMA_PORT` | `native/llama/llama-server` / `8788` | 手元で起動する llama-server と、待ち受けるポート |
+| `LLAMA_GGUF_REPO` / `LLAMA_GGUF_FILE` | `unsloth/gemma-4-E2B-it-GGUF` / `gemma-4-E2B-it-Q4_K_M.gguf` | 初回に取得する GGUF |
+| `LLM_BASE_URL` / `LLM_MODEL` | 空 / `gemma-4-e2b` | 別に起動した OpenAI 互換サーバーを使うときだけ指定（指定すると llama-server を起動しない） |
 | `STT_LOCALE` / `STT_VOCAB` | `ja-JP` / 空 | 文字起こしの言語と、認識させたい固有名詞（カンマ区切り） |
 | `MY_NAMES` | 空 | 初回起動時に「設定 › 名前・見張りキーワード」の名前へ取り込む初期値（カンマ区切り）。以降は画面で編集する |
 | `RECORDS_DIR` / `RECORDS_TEMPLATE` | `data/records` / `{yyyy}/{mm}/{yyyy}-{mm}-{dd}-{title}.md` | 会議の記録の保存先フォルダの既定値とファイル名。会議の終了時（と、話者名・Next Action などが変わったとき）に自動で保存し、フォルダ直下の `index.md` に 1 会議 1 行で載せる。保存先は画面の「記録の保存先」でも変えられ、そちらが優先される。変数は `{yyyy}` `{mm}` `{dd}` `{HH}` `{MM}` `{title}` |
@@ -95,4 +101,14 @@ pnpm test
 
 ## License
 
-License: MIT（[LICENSE](LICENSE) を参照）
+Yamagara 本体は MIT License です（[LICENSE](LICENSE)）。
+
+使うモデルとソフトウェアはそれぞれのライセンスに従います。モデルの重みはリポジトリにも配布アプリにも含めず、初回に各配布元から取得します。
+
+| モデル | ライセンス |
+|---|---|
+| [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it)（GGUF: [unsloth/gemma-4-E2B-it-GGUF](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF)） | Apache 2.0 |
+| [ruri-v3-310m](https://huggingface.co/cl-nagoya/ruri-v3-310m) | Apache 2.0 |
+| [話者分離モデル（pyannote Community-1 の Core ML 版）](https://huggingface.co/FluidInference/speaker-diarization-coreml)※既定でオフ | CC BY 4.0 |
+
+llama.cpp（MIT）、FluidAudio（Apache 2.0）、Tauri（MIT / Apache 2.0）ほかの一覧は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。

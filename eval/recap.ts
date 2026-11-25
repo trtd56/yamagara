@@ -9,7 +9,7 @@ const args = process.argv.slice(2);
 const opt = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
 const id = opt("meeting");
 if (!id) throw new Error("--meeting <id> が必要です");
-const models = (opt("models") ?? env.recap.model).split(",");
+const models = (opt("models") ?? env.llm.model).split(",");
 const at = opt("at");
 
 const segs = getSegments(id);

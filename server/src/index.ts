@@ -270,7 +270,7 @@ app.put("/settings/records", async (c) => {
 // LLM の呼び先（#159）。既定は手元。API キーはキーチェーンに置き、画面には「保存済みか」だけ返す
 app.get("/settings/llm", (c) => c.json(llmSettings()));
 
-// 初回セットアップ（配布アプリ）：Ollama・LLM・埋め込みモデルの確認と取得
+// 初回セットアップ：llama-server・LLM（GGUF）・埋め込みモデルの確認と取得
 app.get("/setup", async (c) => c.json(await setupStatus()));
 app.post("/setup/model", (c) => (pullModels(), c.json({ ok: true })));
 app.post("/setup/embed", (c) => (downloadEmbed(), c.json({ ok: true })));
@@ -306,7 +306,7 @@ if (process.env.YAMAGARA_PRESERVE_STARTUP_STATE !== "1") {
   }
 }
 if (!env.noDetector) startDetector();
-// 配布アプリ：同梱の llama.cpp を先に起動しておく（モデルが未取得なら何もしない）
+// 手元の llama-server を先に起動しておく（実行ファイルかモデルが無ければ何もしない）
 void import("./llamaServer.js").then((m) => m.ensureLlama());
 startStripRecorder(checkAlerts);
 serve({ fetch: root.fetch, hostname: "127.0.0.1", port: env.port }, () => {

@@ -163,7 +163,7 @@ export function pendingSummaries(): string[] {
 }
 
 // 会議の後の LLM が手元のときだけ後追いする（昔の会議をまとめて外部の API に送らない）
-const afterIsLocal = () => ["local", "ollama"].includes(roleConfig("after").provider);
+const afterIsLocal = () => roleConfig("after").provider === "local";
 
 let backfilling = false;
 

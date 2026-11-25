@@ -1,6 +1,6 @@
 # native/apple
 
-Apple標準のオンデバイスAPIを使うツール。`speechtx` は本番の書き起こしに使う（`pnpm native` で `native/bin/` にコピー）。`fmserver` は FoundationModels を Ollama と比べるための評価用。
+Apple標準のオンデバイスAPIを使うツール。`speechtx` は本番の書き起こしに使う（`pnpm native` で `native/bin/` にコピー）。`fmserver` は FoundationModels を手元の Gemma（llama.cpp）と比べるための評価用。
 
 ```sh
 swift build -c release --package-path native/apple

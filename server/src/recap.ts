@@ -28,30 +28,11 @@ export function findTerms(meetingId: string, nowMs: number, terms: string[]): Me
 /** 自分の名前（見張りタブで登録したもの）が出てきた発話 */
 export const findMentions = (meetingId: string, nowMs: number) => findTerms(meetingId, nowMs, myNames());
 
-/**
- * Recapのモデルを先にメモリへ載せ、keep_alive の間は置いたままにする（Ollamaのネイティブ API）。
- * 初回の要約でロード待ちになるのを避ける。Ollama以外のサーバーでは失敗するだけなので無視する
- */
+/** 録音の開始時に llama-server を起動しておき、初回の要約でロード待ちになるのを避ける（モデルは載せたまま動く） */
 export async function warmRecapModel() {
   // 会議中の処理を外部の API に向けているとき（#159）は載せるものが無い
-  const t = resolveTarget("live");
-  if (!t.local) return;
-  // 同梱の llama.cpp はモデルを載せたまま動くので、起動しておくだけでよい
-  if (t.engine === "llamacpp") return ensureLlama();
-  return withLocalModel(async () => {
-  const base = t.baseURL.replace(/\/v1\/?$/, "");
-  try {
-    const response = await fetch(`${base}/api/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: t.model, prompt: "", keep_alive: env.recap.keepAlive }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    await response.arrayBuffer(); // Keep the slot until warm-up has actually completed.
-  } catch (e) {
-    console.warn(`[recap] warm-up skipped: ${e}`);
-  }
-  });
+  if (!resolveTarget("live").local) return;
+  return ensureLlama();
 }
 
 /** 直近 env.recap.minutes 分の発話から復帰用の要約を作る。model を渡すと別モデルで試せる（評価用） */

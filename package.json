@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n server,web \"tsx watch server/src/index.ts\" \"vite web\"",
     "build": "pnpm native && vite build web",
+    "llama": "scripts/fetch-llama.sh",
     "native": "mkdir -p native/bin && swiftc -O -swift-version 5 native/audiocap/main.swift -o native/bin/audiocap && swift build -c release --package-path native/diarize && cp native/diarize/.build/release/diarize native/bin/diarize && swift build -c release --package-path native/apple --product speechtx && cp native/apple/.build/release/speechtx native/bin/speechtx",
     "app:dev": "tauri dev",
     "app:build": "tauri build",

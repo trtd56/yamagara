@@ -62,11 +62,8 @@ export type DetectStatus = { mode: DetectMode; active: string | null; pending: {
 
 export type SetupStep = { state: "idle" | "running" | "done" | "error"; progress: number | null; detail: string | null; error: string | null };
 export type SetupStatus = {
-  ollama: "unused" | "running" | "missing" | "stopped";
-  models: string[];
-  missingModels: string[];
   embedReady: boolean;
-  llama: { file: string; ready: boolean; error: string | null } | null;
+  llama: { file: string; installed: boolean; ready: boolean; error: string | null } | null;
   steps: { model: SetupStep; embed: SetupStep };
   ready: boolean;
 };
