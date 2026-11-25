@@ -1,0 +1,42 @@
+node_modules
+data
+.env
+dist
+native/bin
+native/diarize/.build
+
+# 評価用の正解データ（会議内容を含む）・キャッシュ・結果
+eval/gold/
+eval/.cache/
+eval/results/
+
+# 話題ツリー実利用試行の独立DB・録音データ
+data-trial
+
+# ローカル会議データ・評価結果・モデル出力はGit同期しない
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.wav
+*.mp3
+*.m4a
+*.aiff
+*.flac
+*.log
+*.private.json
+eval/**/*.json
+eval/**/*.jsonl
+eval/**/*.md
+eval/**/*.png
+
+# 公開しない手元メモ
+private/
+.claude/worktrees/
+__pycache__/
+native/apple/.build
+dist-runtime/

@@ -1,0 +1,53 @@
+{
+  "name": "yamagara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n server,web \"tsx watch server/src/index.ts\" \"vite web\"",
+    "build": "pnpm native && vite build web",
+    "native": "mkdir -p native/bin && swiftc -O -swift-version 5 native/audiocap/main.swift -o native/bin/audiocap && swift build -c release --package-path native/diarize && cp native/diarize/.build/release/diarize native/bin/diarize && swift build -c release --package-path native/apple --product speechtx && cp native/apple/.build/release/speechtx native/bin/speechtx",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "typecheck": "tsc --noEmit",
+    "mcp": "tsx server/src/mcp/main.ts",
+    "eval:mcp": "tsx eval/mcp-compare.ts",
+    "test": "tsx --test 'server/src/**/*.test.ts'",
+    "tauri": "tauri",
+    "eval:recap": "tsx eval/recap.ts",
+    "eval:codex": "tsx eval/codex-gold.ts",
+    "eval:topics": "tsx eval/topics.ts",
+    "eval:relevance": "tsx eval/relevance.ts",
+    "eval:speakers": "tsx eval/speakers.ts",
+    "app:dist": "scripts/package-mac.sh"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "@huggingface/transformers": "3.7.6",
+    "better-sqlite3": "^13.0.3",
+    "hono": "^4.6.0",
+    "openai": "^4.77.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.5",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "esbuild"
+    ]
+  }
+}
