@@ -7,7 +7,7 @@ import test, { after, mock } from "node:test";
 import { Completions } from "openai/resources/chat/completions";
 
 const dir = mkdtempSync(join(tmpdir(), "llm-config-"));
-Object.assign(process.env, { DATA_DIR: dir, YAMAGARA_SKIP_ENV_FILE: "1", LLM_MODEL: "local-after", RECAP_MODEL: "local-live" });
+Object.assign(process.env, { DATA_DIR: dir, YAMAGARA_SKIP_ENV_FILE: "1", LLAMA_SERVER_BIN: join(dir, "no-llama-server"), LLM_MODEL: "local-gemma" });
 const { db } = await import("./db.js");
 const { resolveTarget, roleConfig } = await import("./llmConfig.js");
 const { meetingTitle, recapRecent } = await import("./llm.js");
@@ -19,9 +19,10 @@ after(() => {
 const set = (role: string, v: object) => db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(`llm_${role}`, JSON.stringify(v));
 
 test("既定は手元（.env）のまま", () => {
-  assert.deepEqual(roleConfig("live"), { provider: "local", model: "local-live", baseURL: "http://localhost:11434/v1" });
+  assert.deepEqual(roleConfig("live"), { provider: "local", model: "local-gemma", baseURL: "http://127.0.0.1:8788/v1" });
   assert.equal(resolveTarget("after").local, true);
-  assert.equal(resolveTarget("after").model, "local-after");
+  assert.equal(resolveTarget("after").engine, "llamacpp");
+  assert.equal(resolveTarget("after").model, "local-gemma");
 });
 
 test("会議の後だけ外部にすると、会議中は手元のまま", () => {
@@ -34,9 +35,12 @@ test("会議の後だけ外部にすると、会議中は手元のまま", () =>
   assert.equal(roleConfig("after").baseURL, "https://api.openai.com/v1");
   set("after", { provider: "nope" });
   assert.equal(roleConfig("after").provider, "local");
+  // 以前の版で保存した Ollama の設定は手元（llama.cpp）に戻す
+  set("after", { provider: "ollama", model: "gemma4:e2b", baseURL: "http://localhost:11434/v1" });
+  assert.deepEqual(roleConfig("after"), { provider: "local", model: "local-gemma", baseURL: "http://127.0.0.1:8788/v1" });
 });
 
-test("外部の API には Ollama 向けの指定（思考を切る）を送らず、Anthropic には JSON の形式指定も送らない", async () => {
+test("外部の API には llama.cpp 向けの指定（思考を切る）を送らず、Anthropic には JSON の形式指定も送らない", async () => {
   const bodies: Record<string, unknown>[] = [];
   const stub = mock.method(Completions.prototype, "create", ((body: Record<string, unknown>) => {
     bodies.push(body);
@@ -47,10 +51,10 @@ test("外部の API には Ollama 向けの指定（思考を切る）を送ら�
     set("after", { provider: "anthropic", model: "claude-x" });
     await recapRecent("[00:01] A: こんにちは");
     await meetingTitle(["見出し"], []);
-    assert.equal(bodies[0].reasoning_effort, "none");
+    assert.deepEqual(bodies[0].chat_template_kwargs, { enable_thinking: false });
     assert.deepEqual(bodies[0].response_format, { type: "json_object" });
     assert.equal(bodies[1].model, "claude-x");
-    assert.equal(bodies[1].reasoning_effort, undefined);
+    assert.equal(bodies[1].chat_template_kwargs, undefined);
     assert.equal(bodies[1].response_format, undefined);
   } finally {
     stub.mock.restore();

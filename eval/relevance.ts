@@ -5,7 +5,7 @@
 // labels.json: {"names":["山田"],"chunks":[{"meeting":"<ID>","idx":0,"involve":0|1|2,"todo":0|1,"why":"..."}]}
 //   involve 0=関係ない 1=聞いておけばよい 2=自分が関わる（印を付けたい）／todo 1=自分のToDoになりそう
 // 正解と書き出しには会議の中身が入るので、リポジトリの外か eval/gold/ （Git対象外）に置く。
-// DBは読み取り専用で開く（DATA_DIR、既定は data）。gemma4:e2b は Ollama（LLM_BASE_URL）で呼ぶ
+// DBは読み取り専用で開く（DATA_DIR、既定は data）。Gemma 4 E2B は手元の llama-server（LLM_BASE_URL、既定 http://127.0.0.1:8788/v1）で呼ぶ
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
@@ -77,8 +77,8 @@ const nameRe = new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$
 type Row = Label & { mentions: number; kw: number; selfShare: number; selfN: number; embPast: number; nameTodo: number; todoRe: number; llmInvolve?: number; llmTodo?: number };
 const rows: Row[] = [];
 const useLlm = process.env.NO_LLM !== "1";
-const baseURL = process.env.LLM_BASE_URL || "http://localhost:11434/v1";
-const model = process.env.LLM_MODEL || "gemma4:e2b";
+const baseURL = process.env.LLM_BASE_URL || "http://127.0.0.1:8788/v1";
+const model = process.env.LLM_MODEL || "gemma-4-e2b";
 
 async function llm(text: string) {
   const prompt = `あなたは会議の聞き手（${names[0]}さん）の代わりに書き起こしを見張る係です。次の話題の書き起こし（★は${names[0]}さん本人の発言。他の人の名前は分からない。音声認識の誤りを含む）を読み、2つに答えてください。
@@ -89,8 +89,8 @@ JSONだけで答える: {"involve":数値,"todo":数値}
 ${text.slice(0, 3000)}`;
   const res = await fetch(`${baseURL}/chat/completions`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer ollama" },
-    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0, response_format: { type: "json_object" }, reasoning_effort: "none" }),
+    headers: { "content-type": "application/json", authorization: "Bearer no-key" },
+    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0, response_format: { type: "json_object" }, chat_template_kwargs: { enable_thinking: false } }),
   });
   const j = (await res.json()) as { choices: { message: { content: string } }[] };
   const m = j.choices[0].message.content.match(/\{[\s\S]*\}/);

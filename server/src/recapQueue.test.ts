@@ -5,19 +5,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { withLocalModel } from "./localModelQueue.js";
-const dir=mkdtempSync(join(tmpdir(),"recap-queue-"));Object.assign(process.env,{DATA_DIR:dir,YAMAGARA_SKIP_ENV_FILE:"1",RECAP_MODEL:"gemma4:e2b"});
+const dir=mkdtempSync(join(tmpdir(),"recap-queue-"));Object.assign(process.env,{DATA_DIR:dir,YAMAGARA_SKIP_ENV_FILE:"1",LLAMA_SERVER_BIN:join(dir,"no-llama-server")});
 const {warmRecapModel,recap}=await import("./recap.js");const {db}=await import("./db.js");after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
 const latch=()=>{let release!:()=>void;const promise=new Promise<void>(r=>release=r);return {promise,release};};
-test("actual configured Gemma Recap warm-up waits for D1 slot and holds it through response body completion",async()=>{
- const block=latch();const holding=withLocalModel(async()=>{await block.promise;});
- const old=globalThis.fetch;let calls=0,body!:ReadableStreamDefaultController<Uint8Array>;
- globalThis.fetch=async()=>{calls++;return new Response(new ReadableStream<Uint8Array>({start(c){body=c;}}));};
- try{
-  const warm=warmRecapModel();await new Promise(r=>setImmediate(r));assert.equal(calls,0);
-  block.release();await holding;await new Promise(r=>setImmediate(r));assert.equal(calls,1);
-  let next=false;const following=withLocalModel(async()=>{next=true;});await new Promise(r=>setImmediate(r));assert.equal(next,false);
-  body.close();await warm;await following;assert.equal(next,true);
- }finally{globalThis.fetch=old;}
+test("Recap warm-up only starts llama-server and never calls the network when it is not installed",async()=>{
+ const old=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return new Response("");};
+ try{await warmRecapModel();assert.equal(calls,0);}finally{globalThis.fetch=old;}
 });
 test("actual Recap inference is also queued and preserves response",async()=>{
  db.prepare("INSERT INTO meetings(id,title,started_at,status) VALUES('m','mock',datetime('now'),'done')").run();

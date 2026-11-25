@@ -507,7 +507,7 @@ function LlmRoleRow({ r, s, onChange }: { r: LlmSettings["roles"][number]; s: Ll
         {provider === "local" ? (
           <small>{s.local[r.role].model}（既定）</small>
         ) : (
-          <input value={model} placeholder={provider === "ollama" ? "モデル名（例: gemma4:e2b）" : "モデル名（例: gpt-5-mini）"} onChange={(e) => setModel(e.target.value)} />
+          <input value={model} placeholder="モデル名（例: gpt-5-mini）" onChange={(e) => setModel(e.target.value)} />
         )}
       </div>
       {provider === "compatible" && <input value={baseURL} placeholder="https://.../v1" onChange={(e) => setBaseURL(e.target.value)} />}
@@ -521,7 +521,7 @@ function LlmRoleRow({ r, s, onChange }: { r: LlmSettings["roles"][number]; s: Ll
           )}
         </div>
       )}
-      {provider !== "local" && provider !== "ollama" && <small className="warn">⚠ この用途では書き起こしが外部（{p?.label}）に送られます</small>}
+      {provider !== "local" && <small className="warn">⚠ この用途では書き起こしが外部（{p?.label}）に送られます</small>}
       <div className="row">
         <button>保存</button>
         {saved && <small>保存しました</small>}

@@ -14,42 +14,35 @@ if (process.env.YAMAGARA_SKIP_ENV_FILE !== "1") {
 
 const e = (k: string, d = "") => process.env[k] || d;
 
-// 既定ではすべての機能（議事録・Recap・見出し付けなど）を1つの小さいローカルモデルで動かす
-const OLLAMA_MODEL = "gemma4:e2b";
-// 配布アプリは llama.cpp（llama-server）を同梱し、GGUF を初回に Hugging Face から取る。
-// LLAMA_SERVER_BIN があればそれを「手元」の LLM にする。無ければ従来どおり Ollama
-const llamaBin = e("LLAMA_SERVER_BIN");
+// 手元の LLM は llama.cpp（llama-server）だけを使う。GGUF は初回に Hugging Face から取る。
+// llama-server は配布アプリでは同梱、ソースから動かすときは `pnpm llama` で native/llama/ に取る（どちらも公式のビルド済み）
 const llamaPort = Number(e("LLAMA_PORT", "8788"));
+// LLM_BASE_URL を指定したときは、そこで動いている OpenAI 互換サーバー（別に起動した llama-server など）を使い、自分では起動しない
+const externalBase = e("LLM_BASE_URL");
 export const llama = {
-  bin: llamaBin,
+  bin: externalBase ? "" : e("LLAMA_SERVER_BIN", "native/llama/llama-server"),
   port: llamaPort,
-  // Ollama の gemma4:e2b と同じ量子化（Q4_K_M）
+  // Gemma 4 E2B（Apache 2.0）の Q4_K_M 量子化
   repo: e("LLAMA_GGUF_REPO", "unsloth/gemma-4-E2B-it-GGUF"),
   file: e("LLAMA_GGUF_FILE", "gemma-4-E2B-it-Q4_K_M.gguf"),
   modelsDir: e("LLAMA_MODELS_DIR", `${e("DATA_DIR", "data")}/models`),
   ctx: Number(e("LLAMA_CTX", "16384")),
 };
-const DEFAULT_BASE = llamaBin ? `http://127.0.0.1:${llamaPort}/v1` : "http://localhost:11434/v1";
-const DEFAULT_MODEL = llamaBin ? "gemma-4-e2b" : OLLAMA_MODEL;
 
 export const env = {
   port: Number(e("PORT", "8787")),
   dataDir: e("DATA_DIR", "data"),
   llama,
+  // 既定ではすべての機能（会議中の見出し・会議後の要約など）を1つの小さいモデルで動かす
   llm: {
-    baseURL: e("LLM_BASE_URL", DEFAULT_BASE),
-    apiKey: e("LLM_API_KEY", "ollama"),
-    model: e("LLM_MODEL", DEFAULT_MODEL),
+    baseURL: externalBase || `http://127.0.0.1:${llamaPort}/v1`,
+    apiKey: e("LLM_API_KEY", "no-key"),
+    model: e("LLM_MODEL", "gemma-4-e2b"),
   },
   // テスト専用: YAMAGARA_TEST_MODE=1 のときだけ会議検知を止められる
   noDetector: process.env.YAMAGARA_TEST_MODE === "1" && process.env.YAMAGARA_TEST_NO_DETECTOR === "1",
-  // 会議中の「今なんの話？」要約。速さが最優先なので、議事録用とは別の軽量モデルを指定できる（未指定なら議事録用と同じ）
+  // 会議中の「今なんの話？」要約
   recap: {
-    baseURL: e("RECAP_BASE_URL", e("LLM_BASE_URL", DEFAULT_BASE)),
-    apiKey: e("RECAP_API_KEY", e("LLM_API_KEY", "ollama")),
-    model: e("RECAP_MODEL", e("LLM_MODEL", DEFAULT_MODEL)),
-    // Ollamaでモデルをメモリに置いておく時間。既定の5分だと、少し間が空くと次の要約でロード待ちになる
-    keepAlive: e("RECAP_KEEP_ALIVE", "60m"),
     // 直近何分の発話を見るか
     minutes: Number(e("RECAP_MINUTES", "4")),
     // 自分の名前の初期値。初回起動時に「見張り」タブの名前へ取り込み、以降は画面で編集する（#65）

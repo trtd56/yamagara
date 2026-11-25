@@ -3,6 +3,7 @@ data
 .env
 dist
 native/bin
+native/llama
 native/diarize/.build
 
 # 評価用の正解データ（会議内容を含む）・キャッシュ・結果

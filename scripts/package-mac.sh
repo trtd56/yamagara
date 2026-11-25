@@ -18,18 +18,13 @@ if [ ! -x "$NODE_DIR/bin/node" ]; then
   curl -fL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-darwin-${ARCH}.tar.gz" | tar -xz -C "$CACHE"
 fi
 cp "$NODE_DIR/bin/node" "$STAGE/node"
+mkdir -p "$STAGE/licenses"
+cp "$NODE_DIR/LICENSE" "$STAGE/licenses/node-LICENSE"
+cp LICENSE "$STAGE/licenses/yamagara-LICENSE"
+cp THIRD_PARTY_NOTICES.md "$STAGE/licenses/"
 
-# 1b) llama.cpp（llama-server と dylib）。公式のビルド済みを版を固定して使う
-LLAMA_BUILD="${LLAMA_BUILD:-b12405}"
-LLAMA_DIR="$CACHE/llama-${LLAMA_BUILD}"
-if [ ! -x "$LLAMA_DIR/llama-${LLAMA_BUILD}/llama-server" ]; then
-  mkdir -p "$LLAMA_DIR"
-  curl -fL "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_BUILD}/llama-${LLAMA_BUILD}-bin-macos-${ARCH}.tar.gz" | tar -xz -C "$LLAMA_DIR"
-fi
-mkdir -p "$STAGE/llama"
-cp "$LLAMA_DIR/llama-${LLAMA_BUILD}/llama-server" "$LLAMA_DIR/llama-${LLAMA_BUILD}/LICENSE" "$STAGE/llama/"
-cp -P "$LLAMA_DIR/llama-${LLAMA_BUILD}"/*.dylib "$STAGE/llama/"
-"$STAGE/llama/llama-server" --version >/dev/null 2>&1 || { echo "llama-server が動きません"; exit 1; }
+# 1b) llama.cpp（llama-server と dylib、LICENSE）。公式のビルド済みを版を固定して使う
+scripts/fetch-llama.sh "$STAGE/llama"
 
 # 2) Swift ヘルパーと UI
 pnpm build

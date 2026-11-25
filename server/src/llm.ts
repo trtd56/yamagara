@@ -21,11 +21,9 @@ async function complete(messages: OpenAI.ChatCompletionMessageParam[], json = fa
       model: call.model ?? t.model,
       messages,
       ...(call.maxTokens ? { max_tokens: call.maxTokens } : {}),
-      // 思考モデルは短い要約でも思考に数十秒かけるので、速さ優先の呼び出しでは思考を切る（Ollamaの reasoning_effort）。外部の API には送らない
-      // 同梱の llama.cpp ではチャットテンプレートの enable_thinking で切る
-      ...(call.noThink && t.engine === "ollama" ? { reasoning_effort: "none" as unknown as "low" } : {}),
+      // 思考モデルは短い要約でも思考に数十秒かけるので、速さ優先の呼び出しでは思考を切る（llama.cpp のチャットテンプレートの enable_thinking）。外部の API には送らない
       ...(call.noThink && t.engine === "llamacpp" ? ({ chat_template_kwargs: { enable_thinking: false } } as object) : {}),
-      // JSON の形式指定は Ollama と OpenAI だけに送る（ほかは受け付けないことがあるので、本文から JSON を取り出す）
+      // JSON の形式指定は手元（llama.cpp）と OpenAI だけに送る（ほかは受け付けないことがあるので、本文から JSON を取り出す）
       ...(json && (t.local || t.provider === "openai") ? { response_format: { type: "json_object" as const } } : {}),
     });
   // 手元のモデルは書き起こし（STT）と取り合うので順番待ちに入れる。外部の API は待たずに呼ぶ

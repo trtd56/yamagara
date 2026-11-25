@@ -1,12 +1,17 @@
-// 同梱の llama.cpp（llama-server）の起動・停止と、GGUF の取得（配布アプリ）。
-// LLAMA_SERVER_BIN が無ければ何もしない（従来どおり Ollama などを使う）
+// 手元の LLM（llama.cpp の llama-server）の起動・停止と、GGUF の取得。
+// llama-server は配布アプリでは同梱、ソースから動かすときは `pnpm llama` で native/llama/ に取る。
+// LLM_BASE_URL で別のサーバーを指定したときは何もしない
 import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { env } from "./env.js";
 
 const L = env.llama;
-export const llamaEnabled = () => !!L.bin;
+/** llama-server を自分で起動する設定か（LLM_BASE_URL を指定していない） */
+export const llamaManaged = () => !!L.bin;
+/** llama-server の実行ファイルがあるか */
+export const llamaInstalled = () => !!L.bin && existsSync(resolve(L.bin));
+const llamaEnabled = () => llamaManaged() && llamaInstalled();
 export const modelPath = () => resolve(L.modelsDir, L.file);
 export const modelReady = () => existsSync(modelPath());
 const pidFile = () => resolve(L.modelsDir, "llama-server.pid");
@@ -44,7 +49,7 @@ export function ensureLlama(): Promise<void> {
     killStale();
     lastError = null;
     const args = ["-m", modelPath(), "--host", "127.0.0.1", "--port", String(L.port), "-c", String(L.ctx), "-ngl", "99", "--no-webui", "-a", env.llm.model, "--jinja"];
-    const p = spawn(L.bin, args, { stdio: ["ignore", "ignore", "pipe"] });
+    const p = spawn(resolve(L.bin), args, { stdio: ["ignore", "ignore", "pipe"] });
     child = p;
     // llama-server がいるだけで Node が終わらなくならないようにする（終了時は exit で止める）
     p.unref();
